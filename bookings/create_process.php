@@ -1,6 +1,8 @@
 <?php
 require_once '../config/db.php';
 
+/** @var mysqli $conn */
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -23,9 +25,29 @@ $end_date = $_POST['end_date'] ?? '';
 $client_phone = trim($_POST['client_phone'] ?? '');
 $client_notes = trim($_POST['client_notes'] ?? '');
 $selected_options = $_POST['options'] ?? [];
+$payment_method = trim($_POST['payment_method'] ?? '');
 
-if (empty($car_id) || empty($start_date) || empty($end_date) || empty($client_phone)) {
+$allowed_payment_methods = [
+    'cash',
+    'card',
+    'bank_transfer',
+    'crypto',
+    'digital_wallet'
+];
+
+if (
+    empty($car_id) ||
+    empty($start_date) ||
+    empty($end_date) ||
+    empty($client_phone) ||
+    empty($payment_method)
+) {
     header("Location: create.php?car_id=$car_id&error=empty_fields");
+    exit;
+}
+
+if (!in_array($payment_method, $allowed_payment_methods)) {
+    header("Location: create.php?car_id=$car_id&error=invalid_payment_method");
     exit;
 }
 
@@ -67,9 +89,12 @@ $check_stmt = $conn->prepare($check_sql);
 $check_stmt->bind_param(
     "issssss",
     $car_id,
-    $start_date, $start_date,
-    $end_date, $end_date,
-    $start_date, $end_date
+    $start_date,
+    $start_date,
+    $end_date,
+    $end_date,
+    $start_date,
+    $end_date
 );
 $check_stmt->execute();
 $check_result = $check_stmt->get_result();
@@ -97,7 +122,9 @@ if (!empty($selected_options) && is_array($selected_options)) {
 
         if ($option_result->num_rows > 0) {
             $option = $option_result->fetch_assoc();
+
             $options_price += (float) $option['price'];
+
             $valid_options[] = [
                 'id' => (int) $option['id'],
                 'price' => (float) $option['price']
@@ -118,12 +145,15 @@ $insert_sql = "INSERT INTO bookings (
                     client_phone,
                     client_notes,
                     options_price,
-                    final_price
-                ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)";
+                    final_price,
+                    payment_method,
+                    payment_status
+                ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, 'pending')";
 
 $insert_stmt = $conn->prepare($insert_sql);
+
 $insert_stmt->bind_param(
-    "iissdssdd",
+    "iissdssdds",
     $car_id,
     $renter_id,
     $start_date,
@@ -132,7 +162,8 @@ $insert_stmt->bind_param(
     $client_phone,
     $client_notes,
     $options_price,
-    $final_price
+    $final_price,
+    $payment_method
 );
 
 if (!$insert_stmt->execute()) {
@@ -151,6 +182,22 @@ if (!empty($valid_options)) {
         $selected_stmt->execute();
     }
 }
+
+$notification_title = "Cerere nouă de rezervare";
+$notification_message = "Ai primit o cerere nouă de rezervare pentru mașina " . $car['brand'] . " " . $car['model'] . ".";
+$notification_link = "/car-rental-platform/bookings/received_bookings.php";
+
+$notification_sql = "INSERT INTO notifications (user_id, title, message, link)
+                     VALUES (?, ?, ?, ?)";
+$notification_stmt = $conn->prepare($notification_sql);
+$notification_stmt->bind_param(
+    "isss",
+    $car['user_id'],
+    $notification_title,
+    $notification_message,
+    $notification_link
+);
+$notification_stmt->execute();
 
 header("Location: create.php?car_id=$car_id&success=1");
 exit;

@@ -1,8 +1,25 @@
 <?php
 require_once '../config/db.php';
+
+/** @var mysqli $conn */
+
 require_once 'check_admin.php';
 include '../includes/header.php';
 include '../includes/navbar.php';
+
+$payment_labels = [
+        'cash' => 'Cash la preluare',
+        'card' => 'Card bancar',
+        'bank_transfer' => 'Transfer bancar',
+        'crypto' => 'Crypto',
+        'digital_wallet' => 'Revolut / Portofel digital'
+];
+
+$payment_status_labels = [
+        'unpaid' => 'Neplătit',
+        'pending' => 'În așteptare',
+        'paid' => 'Plătit'
+];
 
 $sql = "SELECT bookings.*, cars.brand, cars.model, users.full_name AS renter_name, users.email AS renter_email
         FROM bookings
@@ -27,6 +44,7 @@ $result = $conn->query($sql);
                 <th>Cost mașină</th>
                 <th>Opționale</th>
                 <th>Total final</th>
+                <th>Plată</th>
                 <th>Status</th>
                 <th>Creat la</th>
             </tr>
@@ -46,6 +64,9 @@ $result = $conn->query($sql);
                 $display_final_price = !empty($booking['final_price'])
                         ? $booking['final_price']
                         : $booking['total_price'];
+
+                $payment_method = $booking['payment_method'] ?? '';
+                $payment_status = $booking['payment_status'] ?? 'unpaid';
                 ?>
 
                 <tr>
@@ -89,6 +110,18 @@ $result = $conn->query($sql);
                         <strong><?php echo number_format((float)$display_final_price, 2); ?> RON</strong>
                     </td>
 
+                    <td>
+                        <?php echo htmlspecialchars($payment_labels[$payment_method] ?? 'Nespecificat'); ?>
+                        <br>
+                        <?php if ($payment_status === 'paid'): ?>
+                            <span class="badge bg-success"><?php echo $payment_status_labels[$payment_status]; ?></span>
+                        <?php elseif ($payment_status === 'pending'): ?>
+                            <span class="badge bg-warning text-dark"><?php echo $payment_status_labels[$payment_status]; ?></span>
+                        <?php else: ?>
+                            <span class="badge bg-secondary"><?php echo $payment_status_labels[$payment_status] ?? 'Neplătit'; ?></span>
+                        <?php endif; ?>
+                    </td>
+
                     <td><?php echo htmlspecialchars($booking['status']); ?></td>
 
                     <td><?php echo htmlspecialchars($booking['created_at']); ?></td>
@@ -96,7 +129,7 @@ $result = $conn->query($sql);
 
                 <?php if (!empty($booking['client_notes'])): ?>
                     <tr>
-                        <td colspan="9" class="bg-light">
+                        <td colspan="10" class="bg-light">
                             <strong>Observații client:</strong>
                             <?php echo nl2br(htmlspecialchars($booking['client_notes'])); ?>
                         </td>

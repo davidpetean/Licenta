@@ -1,20 +1,57 @@
-body {
-    font-family: Arial, sans-serif;
+.booking-stepper {
+    align-items: center;
 }
 
-.hero-section {
-    background: linear-gradient(135deg, #1f1f1f, #343a40);
-    color: white;
-    padding: 80px 0;
-    text-align: center;
+.step-indicator {
+    min-width: 120px;
+    color: #6c757d;
 }
 
-.section-title {
+.step-number {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #dee2e6;
+    color: #495057;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 8px;
     font-weight: 700;
-    margin-bottom: 30px;
 }
 
-.card img {
-    height: 220px;
+.step-label {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.step-line {
+    flex: 1;
+    height: 2px;
+    background: #dee2e6;
+    margin: 0 10px;
+}
+
+.step-indicator.active .step-number {
+    background: #212529;
+    color: #ffffff;
+}
+
+.step-indicator.active .step-label {
+    color: #212529;
+}
+
+.step-indicator.completed .step-number {
+    background: #198754;
+    color: #ffffff;
+}
+
+.step-indicator.completed .step-label {
+    color: #198754;
+}
+
+.car-details-carousel-img {
+    height: 420px;
     object-fit: cover;
+    background-color: #f8f9fa;
 }
