@@ -1,0 +1,114 @@
+<?php
+require_once '../config/db.php';
+require_once 'check_admin.php';
+include '../includes/header.php';
+include '../includes/navbar.php';
+
+$sql = "SELECT bookings.*, cars.brand, cars.model, users.full_name AS renter_name, users.email AS renter_email
+        FROM bookings
+        JOIN cars ON bookings.car_id = cars.id
+        JOIN users ON bookings.renter_id = users.id
+        ORDER BY bookings.created_at DESC";
+
+$result = $conn->query($sql);
+?>
+
+<div class="container my-5">
+    <h2 class="mb-4">Gestionare rezervări</h2>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover bg-white shadow-sm align-middle">
+            <thead class="table-dark">
+            <tr>
+                <th>Mașină</th>
+                <th>Client</th>
+                <th>Contact</th>
+                <th>Perioadă</th>
+                <th>Cost mașină</th>
+                <th>Opționale</th>
+                <th>Total final</th>
+                <th>Status</th>
+                <th>Creat la</th>
+            </tr>
+            </thead>
+            <tbody>
+            <?php while ($booking = $result->fetch_assoc()): ?>
+                <?php
+                $options_sql = "SELECT booking_options.name, booking_selected_options.price
+                                FROM booking_selected_options
+                                JOIN booking_options ON booking_selected_options.option_id = booking_options.id
+                                WHERE booking_selected_options.booking_id = ?";
+                $options_stmt = $conn->prepare($options_sql);
+                $options_stmt->bind_param("i", $booking['id']);
+                $options_stmt->execute();
+                $options_result = $options_stmt->get_result();
+
+                $display_final_price = !empty($booking['final_price'])
+                        ? $booking['final_price']
+                        : $booking['total_price'];
+                ?>
+
+                <tr>
+                    <td><?php echo htmlspecialchars($booking['brand'] . ' ' . $booking['model']); ?></td>
+
+                    <td><?php echo htmlspecialchars($booking['renter_name']); ?></td>
+
+                    <td>
+                        <strong>Email:</strong><br>
+                        <?php echo htmlspecialchars($booking['renter_email']); ?>
+                        <br>
+                        <strong>Telefon:</strong><br>
+                        <?php echo htmlspecialchars($booking['client_phone'] ?? 'Necompletat'); ?>
+                    </td>
+
+                    <td>
+                        <?php echo htmlspecialchars($booking['start_date']); ?>
+                        <br>
+                        <?php echo htmlspecialchars($booking['end_date']); ?>
+                    </td>
+
+                    <td><?php echo number_format((float)$booking['total_price'], 2); ?> RON</td>
+
+                    <td>
+                        <?php if ($options_result->num_rows > 0): ?>
+                            <ul class="mb-0 ps-3">
+                                <?php while ($option = $options_result->fetch_assoc()): ?>
+                                    <li>
+                                        <?php echo htmlspecialchars($option['name']); ?>
+                                        -
+                                        <?php echo number_format((float)$option['price'], 2); ?> RON
+                                    </li>
+                                <?php endwhile; ?>
+                            </ul>
+                        <?php else: ?>
+                            <span class="text-muted">Fără opționale</span>
+                        <?php endif; ?>
+                    </td>
+
+                    <td>
+                        <strong><?php echo number_format((float)$display_final_price, 2); ?> RON</strong>
+                    </td>
+
+                    <td><?php echo htmlspecialchars($booking['status']); ?></td>
+
+                    <td><?php echo htmlspecialchars($booking['created_at']); ?></td>
+                </tr>
+
+                <?php if (!empty($booking['client_notes'])): ?>
+                    <tr>
+                        <td colspan="9" class="bg-light">
+                            <strong>Observații client:</strong>
+                            <?php echo nl2br(htmlspecialchars($booking['client_notes'])); ?>
+                        </td>
+                    </tr>
+                <?php endif; ?>
+
+            <?php endwhile; ?>
+            </tbody>
+        </table>
+    </div>
+
+    <a href="index.php" class="btn btn-outline-secondary">Înapoi</a>
+</div>
+
+<?php include '../includes/footer.php'; ?>
